@@ -1,6 +1,6 @@
 # Financial Intelligence System
 
-FIS is a research tool for testing signals from public financial disclosures after they become available. This first increment imports individual SEC Form 4 and 4/A ownership XML files into SQLite. [Project documentation](https://app.notion.com/p/43034ebfa16981999f52e9280ee21821)
+FIS is a research tool for testing signals from public financial disclosures after they become available. FIS imports SEC Form 4 and 4/A ownership filings into SQLite from a local file or a recent EDGAR feed. [Project documentation](https://app.notion.com/p/43034ebfa16981999f52e9280ee21821)
 
 ## Run the importer
 
@@ -22,10 +22,23 @@ The database stores the original XML bytes, source URL, accession, issuer, repor
 - Public availability remains unknown unless you supply both `--published-at` with a timezone offset and `--publication-evidence` with an observation reference. Keep records with unknown availability out of point-in-time evaluation. EDGAR acceptance can precede public availability. [SEC timestamp guidance](https://www.sec.gov/about/webmaster-frequently-asked-questions#filingtimestamps)
 - Transaction code `P` covers both open-market and private purchases. The importer preserves the reported code and footnote references for later review. [SEC ownership form codes](https://www.sec.gov/edgar/searchedgar/ownershipformcodes.html)
 
+## Collect a small batch from EDGAR
+
+Set a monitored contact address in your local PowerShell session, then run the collector once.
+
+~~~powershell
+$env:FIS_SEC_CONTACT = 'your-project-contact@example.com'
+python -m fis collect-form4 --limit 3
+~~~
+
+The SEC receives the contact address in the request's User-Agent header. The collector records the first time it saw each accession in an EDGAR feed, then downloads up to the requested number of pending filings. Failed filings stay pending for the next run. The feeds show recent entries, so they do not provide a complete historical archive.
+
+The first observation is recorded as edgar_observations.first_seen_at in UTC. For prospective research it shows when FIS first knew of the filing. Historical publication time remains a separate field. [SEC developer resources](https://www.sec.gov/about/developer-resources)
+
 ## Run the tests
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-The synthetic fixture and tests run offline. Automatic EDGAR collection, screening and backtesting are later milestones.
+The tests run offline. Scheduling, screening and backtesting are later milestones.

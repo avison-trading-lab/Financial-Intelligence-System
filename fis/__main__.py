@@ -2,10 +2,12 @@
 
 import argparse
 import logging
+import os
 import sqlite3
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from .edgar import collect_form4, edgar_fetch
 from .form4 import ingest_form4
 
 
@@ -18,7 +20,21 @@ def main() -> int:
     form4.add_argument("--db", type=Path, default=Path("data/fis.sqlite3"))
     form4.add_argument("--published-at", help="verified public availability in ISO 8601 with offset")
     form4.add_argument("--publication-evidence", help="reference for the public availability time")
+    collector = commands.add_parser("collect-form4", help="fetch and import a small EDGAR batch")
+    collector.add_argument("--db", type=Path, default=Path("data/fis.sqlite3"))
+    collector.add_argument("--limit", type=int, choices=range(1, 11), default=3, metavar="1-10")
     args = parser.parse_args()
+
+    if args.command == "collect-form4":
+        try:
+            fetch = edgar_fetch(os.environ.get("FIS_SEC_CONTACT", "").strip())
+            observed, imported, failures = collect_form4(args.db, args.limit, fetch)
+        except (OSError, ValueError, ET.ParseError, sqlite3.Error) as error:
+            logging.error("EDGAR collection failed: %s", error)
+            return 1
+
+        print(f"Observed {observed} unique filings, imported {imported}, failed {failures}")
+        return int(failures > 0)
 
     try:
         accession, inserted, count = ingest_form4(
