@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .edgar import collect_form4, edgar_fetch
 from .form4 import ingest_form4
+from .review import recent_transactions
 
 
 def main() -> int:
@@ -23,7 +24,19 @@ def main() -> int:
     collector = commands.add_parser("collect-form4", help="fetch and import a small EDGAR batch")
     collector.add_argument("--db", type=Path, default=Path("data/fis.sqlite3"))
     collector.add_argument("--limit", type=int, choices=range(1, 11), default=3, metavar="1-10")
+    review = commands.add_parser("recent-form4", help="show recently imported Form 4 transactions")
+    review.add_argument("--db", type=Path, default=Path("data/fis.sqlite3"))
+    review.add_argument("--limit", type=int, choices=range(1, 101), default=10, metavar="1-100")
     args = parser.parse_args()
+
+    if args.command == "recent-form4":
+        try:
+            summaries = recent_transactions(args.db, args.limit)
+        except sqlite3.Error as error:
+            logging.error("Could not read %s: %s. Import or collect filings first.", args.db, error)
+            return 1
+        print("\n\n".join(summaries) if summaries else "No imported Form 4 transactions yet.")
+        return 0
 
     if args.command == "collect-form4":
         try:

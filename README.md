@@ -35,6 +35,14 @@ The SEC receives the contact address in the request's User-Agent header. The col
 
 The first observation is recorded as edgar_observations.first_seen_at in UTC. For prospective research it shows when FIS first knew of the filing. Historical publication time remains a separate field. [SEC developer resources](https://www.sec.gov/about/developer-resources)
 
+## Review imported transactions
+
+~~~powershell
+python -m fis recent-form4 --limit 10
+~~~
+
+Each entry shows the reported transaction date, company, transaction type and SEC link. FIS displays when it first saw the filing, or the local import time for manually loaded filings. Use the SEC link to review the details and footnotes.
+
 ## Run the tests
 
 ```powershell
