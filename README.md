@@ -4,6 +4,8 @@ FIS is a research tool for testing signals from public financial disclosures aft
 
 ## Open the local dashboard
 
+**Using a Mac?** Follow the [macOS setup and Windows migration guide](macOS.md) to launch FIS and transfer your local data.
+
 On this Windows PC, the active checkout is `S:\GitHub\Financial-Intelligence-System`. Open that folder in File Explorer and double-click `Open FIS.cmd`. Keep the console open while you use the browser. Press Ctrl+C in the console to stop FIS. The default address is `http://127.0.0.1:8765`.
 
 The launcher opens the [intelligence terminal](http://127.0.0.1:8765/terminal). Select **Refresh** to reload the local snapshot. The funnel counts transaction rows across all imports, including amendments. The middle ring counts non-derivative code P acquisitions. The final ring counts candidates marked Watch or Dismissed. Ring sizes are fixed and dots are capped at 120 per stage. The numeric totals are exact.
