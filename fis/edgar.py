@@ -14,7 +14,7 @@ from urllib.error import HTTPError
 from urllib.parse import urljoin
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from .form4 import SCHEMA, filing_accession, ingest_form4
+from .form4 import filing_accession, ingest_form4, initialize_desk
 
 ORIGIN = "https://www.sec.gov"
 FEED_URLS = tuple(
@@ -39,19 +39,24 @@ class RejectRedirects(HTTPRedirectHandler):
         return None
 
 
-def edgar_fetch(contact: str) -> Callable[[str], bytes]:
+def edgar_resource(contact: str) -> Callable[[str], tuple[bytes, str | None]]:
     if not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", contact):
         raise ValueError("set FIS_SEC_CONTACT to the email address for SEC requests")
 
     opener = build_opener(RejectRedirects())
 
-    def fetch(url: str) -> bytes:
+    def fetch(url: str) -> tuple[bytes, str | None]:
         sleep(0.25)
         request = Request(url, headers={"User-Agent": f"Avison Trading Lab FIS {contact}"})
         with opener.open(request, timeout=15) as response:
-            return response.read()
+            return response.read(), response.headers.get("Last-Modified")
 
     return fetch
+
+
+def edgar_fetch(contact: str) -> Callable[[str], bytes]:
+    resource = edgar_resource(contact)
+    return lambda url: resource(url)[0]
 
 
 def feed_entries(content: bytes):
@@ -86,7 +91,7 @@ def collect_form4(database: Path, limit: int, fetch: Callable[[str], bytes]) -> 
     database.parent.mkdir(parents=True, exist_ok=True)
     observed = {}
     with closing(sqlite3.connect(database)) as connection:
-        connection.executescript(SCHEMA + OBSERVATIONS)
+        initialize_desk(connection, OBSERVATIONS)
         for feed_url in FEED_URLS:
             content = fetch(feed_url)
             seen_at = datetime.now(UTC).isoformat(timespec="microseconds")

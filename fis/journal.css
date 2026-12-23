@@ -1,0 +1,49 @@
+:root{font:15px/1.5 "Segoe UI",sans-serif;color:#162c27;background:#f3f6f4;--line:#dce6e1;--green:#0c6150}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+header{background:#123b32;color:white}
+header div,main{width:min(1320px,94%);margin:auto}
+header div,.tools,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header div{height:58px;gap:22px}
+header span{margin-left:auto;color:#c4e6da}
+header a{color:white}
+main{padding:26px 0}
+.row{justify-content:space-between;margin-bottom:14px}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.045em}
+h2{font-size:20px;letter-spacing:-.02em}
+small,p,footer{color:#526961;font-size:14px}
+p,hr{margin:12px 0 18px}
+button,input,select,textarea{font:inherit;background:white;color:inherit;border:1px solid #bbcfc7;padding:8px 12px;border-radius:7px;max-width:100%;min-width:0}
+button,select{cursor:pointer}
+button,a,b{font-weight:600}
+button:hover{border-color:var(--green);filter:brightness(.95)}
+.primary{background:var(--green);color:white}
+a{color:var(--green)}
+section,dialog{background:white;border:1px solid var(--line);border-radius:13px;padding:20px;min-width:0;margin-bottom:16px}
+.columns,.fields,#stats{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.split,.fields{grid-template-columns:1fr 1fr}
+#stats{grid-template-columns:repeat(4,1fr)}
+#stats b{display:block;font-size:clamp(18px,2vw,27px);overflow-wrap:anywhere}
+#calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+#calendar button{height:78px;padding:5px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;border-color:var(--line);font-weight:400;overflow:auto}
+#calendar button[aria-pressed=true]{outline:2px solid var(--green);outline-offset:-2px}
+#calendar b{font-size:13px}
+.win{color:#096447}
+.loss,#remove{color:#aa3830}
+button.win{background:#e0f5eb}
+button.loss{background:#fceae6}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0}
+label>*{display:block;width:100%;font-weight:400;margin-top:4px}
+textarea{resize:vertical}
+#log,#setups,#mistakes,#preview{overflow:auto;max-height:440px}
+table{width:100%;border-collapse:collapse;text-align:left;margin:10px 0;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{padding:9px;border-bottom:1px solid var(--line)}
+th{background:#f3f6f4;font-size:13px;position:sticky;top:0}
+dialog{width:min(550px,96%);margin:auto;color:inherit;max-height:94vh}
+dialog::backdrop{background:#09282199}
+#viewer{width:fit-content}
+img{display:block;max-width:100%;max-height:75vh}
+#gallery,#existing{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+button img{width:130px;height:88px;object-fit:cover}
+@media(max-width:900px){.columns{display:block}#stats{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){section,dialog{padding:10px}#calendar{gap:2px}#calendar b{font-size:10px;overflow-wrap:anywhere}#calendar button{padding:2px;height:68px}.fields{gap:6px}.tools{gap:5px}button,select{padding:7px}#stats{gap:8px}header span{display:none}}

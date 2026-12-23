@@ -45,3 +45,37 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertIn("First seen 2026-01-06T18:00:00.000000+00:00", rows[0])
         self.assertIn("Grant or award (A)", rows[1])
+
+    def test_shortlist_filters_before_limit_and_links_to_filing_index(self):
+        accession, _, _ = ingest_form4(self.database, FIXTURE, SOURCE)
+        excluded_source = SOURCE.replace("000000000126000001", "000000000126000002")
+        excluded, _, _ = ingest_form4(self.database, FIXTURE, excluded_source)
+        index_url = SOURCE.replace("form4.xml", f"{accession}-index.htm")
+        with closing(sqlite3.connect(self.database)) as connection, connection:
+            connection.executescript(OBSERVATIONS)
+            connection.execute(
+                "INSERT INTO edgar_observations VALUES (?, ?, ?)",
+                (accession, index_url, "2026-01-06T18:00:00.000000+00:00"),
+            )
+            connection.execute(
+                "UPDATE filings SET ingested_at = ? WHERE accession = ?",
+                ("2026-01-07T18:00:00.000000+00:00", excluded),
+            )
+            connection.execute(
+                "UPDATE transactions SET acquired_or_disposed = 'D' WHERE accession = ? AND row_number = 1",
+                (excluded,),
+            )
+            connection.execute(
+                "UPDATE transactions SET transaction_code = 'P' WHERE accession = ? AND row_number = 2",
+                (excluded,),
+            )
+
+        self.assertIn(excluded, recent_transactions(self.database, 1)[0])
+        rows = recent_transactions(self.database, 10, purchases_only=True)
+        self.assertEqual(rows, recent_transactions(self.database, 1, purchases_only=True))
+        self.assertEqual(len(rows), 1)
+        self.assertIn("2026-01-05 | EXMP | Purchase (open-market or private) (P)", rows[0])
+        self.assertIn("First seen 2026-01-06T18:00:00.000000+00:00", rows[0])
+        self.assertIn("Reporting owners: Sample Owner, Joint Reporting Owner", rows[0])
+        self.assertIn("Filing footnotes: F1", rows[0])
+        self.assertIn(index_url, rows[0])

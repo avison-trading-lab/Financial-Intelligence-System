@@ -60,6 +60,12 @@ TRANSACTION_FIELDS = (
 )
 
 
+def initialize_desk(connection, extra_schema=""):
+    if connection.execute("SELECT 1 FROM sqlite_master WHERE name='historical_filings'").fetchone():
+        raise sqlite3.OperationalError("Use a separate database for the Form 4 desk and quarterly archives.")
+    connection.executescript(SCHEMA + extra_schema)
+
+
 def filing_accession(source_url: str) -> str:
     url = urlsplit(source_url)
     match = ARCHIVE_PATH.fullmatch(url.path)
@@ -140,7 +146,7 @@ def ingest_form4(
     database.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(database)) as connection:
         connection.execute("PRAGMA foreign_keys = ON")
-        connection.executescript(SCHEMA)
+        initialize_desk(connection)
         with connection:
             inserted = connection.execute(
                 """

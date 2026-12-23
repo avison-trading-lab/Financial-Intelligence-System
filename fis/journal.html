@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading journal · FIS</title>
+<link rel="stylesheet" href="/journal.css">
+<script defer src="/journal.js"></script>
+</head>
+<body>
+<header><div><b>FIS</b><a href="/">← Form 4 desk</a><span>Local journal</span></div></header>
+<main>
+<div class="row">
+<h1>Trading journal</h1>
+<div class="tools">
+<select id="currency" aria-label="Account currency"><option>USD</option><option>GBP</option><option>EUR</option></select>
+<button id="unit">Show R</button>
+<button id="files">Import &amp; backup</button>
+<button class="primary" id="add">+ Log trade</button>
+</div></div>
+<p id="notice" role="status">Opening local storage…</p>
+<div class="row">
+<div class="tools"><button id="prev" aria-label="Previous month">‹</button><h2 id="month"></h2><button id="next" aria-label="Next month">›</button><button id="today">Today</button></div>
+<small>Monthly performance · net of fees</small></div>
+<section id="stats"></section>
+<div class="columns">
+<section><div id="calendar"></div></section>
+<section><h2 id="day"></h2>
+<p id="summary"></p>
+<form id="session">
+<label>Pre-market plan<textarea name="plan" rows="4" placeholder="Levels, setups and risk limits"></textarea></label>
+<label>Post-session review<textarea name="review" rows="4" placeholder="What worked? What will you change?"></textarea></label>
+<button>Save session</button>
+</form></section></div>
+<section><div class="row"><h2>Trade log</h2><div class="tools"><input id="search" type="search" placeholder="Symbol, setup or mistake" aria-label="Search trades"><select id="scope" aria-label="Trade period"><option>This month</option><option>Selected day</option><option>All dates</option></select></div></div>
+<div id="log"></div></section>
+<div class="columns split"><section><h2>Setups</h2><div id="setups"></div></section><section><h2>Mistakes</h2><div id="mistakes"></div><small>A trade counts once for each distinct mistake.</small></section></div>
+<section><div class="row"><h2>Screenshots</h2><select id="folder" aria-label="Screenshot folder"><option>Winners</option><option>Losers</option><option>Break-even</option></select></div><div id="gallery"></div></section>
+<footer>Trade log filters apply to setups, mistakes and screenshots. R equals net P&amp;L divided by initial risk.</footer>
+</main>
+<dialog id="editor"><form id="trade">
+<h2 id="title"></h2>
+<div class="fields">
+<label>Date<input type="date" name="date" required></label>
+<label>Symbol<input name="symbol" required maxlength="60" placeholder="ES"></label>
+<label>Side<select name="side"><option>Long</option><option>Short</option><option value="">Unknown</option></select></label>
+<label>Grade<select name="grade"><option value="">Ungraded</option><option>A+</option><option>A</option><option>A-</option><option>B+</option><option>B</option><option>B-</option></select></label>
+<label>Net P&amp;L after fees<input type="number" name="pnl" step=".01" required></label>
+<label>Initial risk (positive amount)<input name="risk" type="number" min=".01" step=".01" required></label>
+</div>
+<label>Setup<input name="setup" placeholder="Opening range breakout"></label>
+<label>Mistakes (comma separated)<input name="mistakes" placeholder="Late entry, moved stop"></label>
+<label>Notes<textarea name="notes"></textarea></label>
+<label>Add screenshots<input type="file" multiple accept="image/png,image/jpeg,image/webp" id="images"></label>
+<div id="existing"></div>
+<div class="tools"><button class="primary">Save trade</button><button type="button" data-close>Cancel</button><button type="button" id="remove">Delete trade</button></div>
+</form></dialog>
+<dialog id="transfer"><h2>Import closed trades</h2>
+<p>Use one row per trade, in your account currency. Include date, symbol and net P&amp;L after fees. Use ISO dates or select the order for slash dates.</p>
+<a id="template" download="fis-trades.csv">Download CSV template</a>
+<form id="csv">
+<div class="fields"><label>Date order<select name="order"><option>MDY</option><option>DMY</option></select></label>
+<label>Risk if missing<input type="number" min=".01" step=".01" name="fallback"></label></div>
+<label>CSV file<input type="file" accept=".csv" required id="file"></label>
+<button>Preview import</button><div id="preview"></div>
+<button type="button" class="primary" id="commit" hidden>Import trades</button></form>
+<hr><h2>Full backup</h2>
+<p>Includes all trades, session notes and screenshots. Keep this private.</p>
+<button id="backup">Download backup</button>
+<label>Restore from a backup<input type="file" id="restore" accept=".json"></label>
+<button data-close>Close</button></dialog>
+<dialog id="viewer"><button data-close>Close</button><img alt="Trade screenshot"></dialog>
+</body></html>
