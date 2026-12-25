@@ -50,6 +50,14 @@ class Form4ImportTests(unittest.TestCase):
             ],
         )
 
+    def test_footnote_reference_without_id_is_rejected_as_a_value_error(self):
+        # The collector only catches ValueError, so a KeyError here would abort a whole batch.
+        broken = self.workdir / "broken.xml"
+        broken.write_bytes(FIXTURE.read_bytes().replace(b'<footnoteId id="F1"/>', b"<footnoteId/>"))
+        with self.assertRaisesRegex(ValueError, "footnote reference has no id"):
+            ingest_form4(self.database, broken, ORIGINAL)
+        self.assertFalse(self.database.exists() and self.query("SELECT 1 FROM filings"))
+
     def test_reimport_does_not_duplicate_rows_or_change_ingestion_time(self):
         ingest_form4(self.database, FIXTURE, ORIGINAL)
         first_import = self.query("SELECT ingested_at FROM filings")
