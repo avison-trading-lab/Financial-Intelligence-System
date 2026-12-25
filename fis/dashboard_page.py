@@ -6,6 +6,7 @@ from urllib.parse import urlencode, urlsplit
 
 from .charts import LAG_LABELS
 from .research import INTERVALS, STATUSES
+from .review import PLAN_LABELS, holdings_note
 
 
 def safe(value):
@@ -42,14 +43,17 @@ def candidate_row(row, value, token, action):
     notes = f'<small>Footnotes {safe(row["footnote_ids"])}</small>' if row['footnote_ids'] else ""
     publication = f'<small>Published {timestamp(row["published_at"])}</small>' if row['published_at'] else ""
     amount = f'{value:,.2f}' if value is not None else '—'
+    position = holdings_note(row['shares'], row['shares_owned_following'], row['direct_or_indirect'], row['nature_of_ownership'])
+    holdings = f'<small>{safe(position)}</small>' if position else ""
+    plan = f'<small>Rule 10b5-1 plan: {PLAN_LABELS[row["aff_10b5_1"]]}</small>' if row['aff_10b5_1'] is not None else ""
     shares = safe(row['shares']) or '—'
     price = safe(row['price_per_share']) or '—'
     return f"""<tr>
       <td><strong>{ticker}</strong><small>{safe(row['issuer_name'])}</small></td>
       <td data-label="Reporting owners">{safe(row['owners']) or '—'}<small>{safe(row['security_title'])}</small></td>
-      <td class="numeric" data-label="Reported value"><strong>{amount}</strong><small>{shares} shares × {price}</small></td>
+      <td class="numeric" data-label="Reported value"><strong>{amount}</strong><small>{shares} shares × {price}</small>{holdings}</td>
       <td data-label="Transaction date">{safe(row['transaction_date']) or '—'}<small>{timing} {timestamp(row['first_seen_at'] or row['ingested_at'])}</small>{publication}</td>
-      <td data-label="Filing">{filing_link(row['source_url'])}<small>Form {safe(row['form_type'])}</small>{notes}</td>
+      <td data-label="Filing">{filing_link(row['source_url'])}<small>Form {safe(row['form_type'])}</small>{plan}{notes}</td>
       <td><form class="row-review" method="post" action="{action}">
         <input type="hidden" name="token" value="{token}">
         <input type="hidden" name="accession" value="{safe(row['accession'])}">

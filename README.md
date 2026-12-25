@@ -70,6 +70,16 @@ python -m fis shortlist-form4 --limit 10
 
 The shortlist shows non-derivative acquisitions reported with transaction code `P`, newest by FIS first-seen time or local import time. It includes reporting owners, reported shares and price when available, and the SEC filing link. Amendments appear as separate entries. Code `P` covers both open-market and private purchases. Review the source and any referenced footnotes before classifying a purchase. [SEC ownership form codes](https://www.sec.gov/edgar/searchedgar/ownershipformcodes.html)
 
+### Insider role, Rule 10b5-1 plan and position size
+
+Each reporting owner's relationship to the issuer is stored (officer with title, director, 10% owner, other), so the shortlist reads like "Jane Doe (Chief Executive Officer / Director)". The filing-level Rule 10b5-1 checkbox is stored as yes or no. Filings made before that checkbox existed show **not reported**, which is not the same as no. Each transaction row also keeps the shares held after the transaction, whether they are held directly or indirectly, and the nature of any indirect ownership. For purchases FIS states what the filing implies about the position, for example "adds 12.3% to the prior holding" or "new position". These are reported values, not a recommendation.
+
+A database created by an earlier version gains the new columns automatically the next time FIS opens it. Existing rows stay empty until you read them back from the stored XML. Run this once per database. It changes no existing values and is safe to repeat.
+
+```powershell
+python -m fis backfill-form4
+```
+
 To try the shortlist offline, run the synthetic fixture import above, then run `python -m fis shortlist-form4 --db data/demo.sqlite3` or `python -m fis dashboard --db data/demo.sqlite3 --open`.
 
 ## Build and audit a historical sample
