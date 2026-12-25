@@ -14,10 +14,10 @@ The research queue puts unreviewed purchases first. Compare each trade date with
 
 Select a ticker for all its purchase candidates or open the [Form 4 desk](http://127.0.0.1:8765/) to manage collection and review.
 
-- Use **Collect filings** to fetch a bounded batch and **Refresh** under Collection history to see the result. New dashboard and CLI collection runs appear in the history.
+- Use **Collect filings** to import every queued filing (the default, **All queued**) or a batch of 1 to 10, and **Refresh** under Collection history to see the result. New dashboard and CLI collection runs appear in the history.
 - Filter the purchase shortlist by ticker, review status or reported value. Change a row to **Watch** or **Dismissed** and select **Save** to record the review. Select **For review** to return it to the queue.
 - Select **View charts** in the shortlist to see daily purchase rows, distinct filings by issuer, and the calendar-day gap from the reported trade to when FIS first saw it. Charts use every matching row across all shortlist pages. The lag chart uses the FIS observation timestamp only.
-- **Collection settings** keeps an SEC contact in the ignored `data/sec-contact.txt` file and can repeat a three-filing batch every 15 minutes, hour or four hours while FIS is running. Repetition starts off. The `FIS_SEC_CONTACT` environment variable takes precedence over the saved address.
+- **Collection settings** keeps an SEC contact in the ignored `data/sec-contact.txt` file and can drain the whole queue every 15 minutes, hour or four hours while FIS is running. Repetition starts off. The `FIS_SEC_CONTACT` environment variable takes precedence over the saved address.
 
 From any platform running Python 3.12 or newer, run `python -m fis dashboard --open` from the checkout folder to open the same view. Set `--port` to use a different local port, or use `--db` to open a different database.
 
@@ -41,16 +41,16 @@ The database stores the original XML bytes, source URL, accession, issuer, repor
 - Public availability remains unknown unless you supply both `--published-at` with a timezone offset and `--publication-evidence` with an observation reference. Keep records with unknown availability out of point-in-time evaluation. EDGAR acceptance can precede public availability. [SEC timestamp guidance](https://www.sec.gov/about/webmaster-frequently-asked-questions#filingtimestamps)
 - Transaction code `P` covers both open-market and private purchases. The importer preserves the reported code and footnote references for later review. [SEC ownership form codes](https://www.sec.gov/edgar/searchedgar/ownershipformcodes.html)
 
-## Collect a small batch from EDGAR
+## Collect filings from EDGAR
 
 Set a monitored contact address in your local PowerShell session, then run the collector once.
 
 ~~~powershell
 $env:FIS_SEC_CONTACT = 'your-project-contact@example.com'
-python -m fis collect-form4 --limit 3
+python -m fis collect-form4
 ~~~
 
-The SEC receives the contact address in the request's User-Agent header. The collector records the first time it saw each accession in an EDGAR feed, then downloads up to the requested number of pending filings. Failed filings stay pending for the next run. The feeds show recent entries, so they do not provide a complete historical archive.
+The SEC receives the contact address in the request's User-Agent header. The collector records the first time it saw each accession in an EDGAR feed, then imports every pending filing, oldest first. Add `--limit N` to import at most N. Requests are paced at about four per second, below the SEC's published limit of ten. Failed filings stay pending and are retried on the next run. A run ends early if the SEC returns 403 or 429, after five network failures in a row, or when you stop FIS, and the queue resumes next time. A filing that is missing or malformed does not stop the run. The feeds show recent entries, so they do not provide a complete historical archive.
 
 The first observation is recorded as edgar_observations.first_seen_at in UTC. For prospective research it shows when FIS first knew of the filing. Historical publication time remains a separate field. [SEC developer resources](https://www.sec.gov/about/developer-resources)
 

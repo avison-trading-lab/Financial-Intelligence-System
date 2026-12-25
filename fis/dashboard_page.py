@@ -174,7 +174,7 @@ def render_dashboard(data, filters, token, contact_ready, busy, interval, messag
   <section class="intro"><div><h1>Form 4 desk</h1><p>Review reported insider purchases and trace each candidate back to its SEC filing.</p></div>
     <form class="collect" method="post" action="/collect{query_suffix}">
       <input type="hidden" name="token" value="{token}">
-      <label><span>Batch size</span><select name="limit">{options({str(n): str(n) for n in range(1, 11)}, '3')}</select></label>
+      <label><span>Batch size</span><select name="limit">{options({'all': 'All queued', **{str(n): str(n) for n in range(1, 11)}}, 'all')}</select></label>
       <button type="submit"{collect_disabled}>{collect_label}</button>
     </form>
   </section>

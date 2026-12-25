@@ -17,6 +17,13 @@ from .research import collection_contact, run_collection
 from .review import recent_transactions
 
 
+def positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Financial Intelligence System")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -31,7 +38,8 @@ def main() -> int:
     backfill.add_argument("--db", type=Path, default=Path("data/fis.sqlite3"))
     collector = commands.add_parser("collect-form4", help="fetch and import a small EDGAR batch")
     collector.add_argument("--db", type=Path, default=Path("data/fis.sqlite3"))
-    collector.add_argument("--limit", type=int, choices=range(1, 11), default=3, metavar="1-10")
+    collector.add_argument("--limit", type=positive_int, default=None, metavar="N",
+                           help="import at most N pending filings (default: the whole queue)")
     review = commands.add_parser("recent-form4", help="show recently imported Form 4 transactions")
     shortlist = commands.add_parser("shortlist-form4", help="show reported insider purchase candidates")
     for command in (review, shortlist):

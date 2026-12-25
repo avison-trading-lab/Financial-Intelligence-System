@@ -34,6 +34,11 @@ CREATE TABLE IF NOT EXISTS edgar_observations (
 """
 
 
+# Consecutive network failures (timeouts, refused connections, HTTP 5xx) that end a run. Draining a long
+# queue while offline would otherwise spend a full timeout on every pending filing.
+MAX_CONSECUTIVE_NETWORK_FAILURES = 5
+
+
 class RejectRedirects(HTTPRedirectHandler):
     def redirect_request(self, request, response, code, message, headers, new_url):
         return None
@@ -87,7 +92,17 @@ def ownership_xml_url(content: bytes, index_url: str, accession: str) -> str:
     return candidates.pop()
 
 
-def collect_form4(database: Path, limit: int, fetch: Callable[[str], bytes]) -> tuple[int, int, int]:
+def collect_form4(
+    database: Path,
+    limit: int | None,
+    fetch: Callable[[str], bytes],
+    should_stop: Callable[[], bool] = lambda: False,
+) -> tuple[int, int, int]:
+    """Observe the feeds, then import pending filings oldest first.
+
+    A limit of None drains the whole queue. Unimported filings stay queued, so a run that stops
+    early (should_stop, SEC throttling, repeated network failures) resumes where it left off.
+    """
     database.parent.mkdir(parents=True, exist_ok=True)
     observed = {}
     with closing(sqlite3.connect(database)) as connection:
@@ -115,21 +130,32 @@ def collect_form4(database: Path, limit: int, fetch: Callable[[str], bytes]) -> 
             ORDER BY o.first_seen_at, o.accession
             LIMIT ?
             """,
-            (limit,),
+            (-1 if limit is None else limit,),  # SQLite treats a negative LIMIT as no limit
         ).fetchall()
 
-    imported = failures = 0
+    imported = failures = network_failures = 0
     with TemporaryDirectory() as directory:
         xml_file = Path(directory) / "ownership.xml"
         for accession, index_url in pending:
+            if should_stop():
+                break
             try:
                 source_url = ownership_xml_url(fetch(index_url), index_url, accession)
                 xml_file.write_bytes(fetch(source_url))
                 _, inserted, _ = ingest_form4(database, xml_file, source_url)
                 imported += inserted
+                network_failures = 0
             except (OSError, ValueError, ET.ParseError, sqlite3.Error) as error:
                 logging.error("EDGAR filing %s remains pending: %s", accession, error)
                 failures += 1
                 if isinstance(error, HTTPError) and error.code in {403, 429}:
                     break
+                # A missing or malformed filing says nothing about the connection, so it does not count.
+                if isinstance(error, OSError) and not (isinstance(error, HTTPError) and error.code < 500):
+                    network_failures += 1
+                    if network_failures >= MAX_CONSECUTIVE_NETWORK_FAILURES:
+                        logging.error("Stopping after %d consecutive network failures", network_failures)
+                        break
+                else:
+                    network_failures = 0
     return len(observed), imported, failures

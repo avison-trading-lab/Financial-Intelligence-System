@@ -111,7 +111,7 @@ def save_interval(database, minutes):
         )
 
 
-def run_collection(database, limit, fetch):
+def run_collection(database, limit, fetch, should_stop=lambda: False):
     initialize(database)
     with closing(connect(database)) as connection:
         with connection:
@@ -119,12 +119,12 @@ def run_collection(database, limit, fetch):
                 "INSERT INTO collection_runs (started_at, status) VALUES (?, 'running')", (now(),)
             ).lastrowid
         try:
-            observed, imported, failures = collect_form4(database, limit, fetch)
-        except Exception as error:
+            observed, imported, failures = collect_form4(database, limit, fetch, should_stop)
+        except BaseException as error:  # includes Ctrl+C, so a run is never left showing as running
             with connection:
                 connection.execute(
                     "UPDATE collection_runs SET finished_at = ?, status = 'failed', error = ? WHERE id = ?",
-                    (now(), str(error)[:500], run_id),
+                    (now(), (str(error) or type(error).__name__)[:500], run_id),
                 )
             raise
         with connection:
