@@ -121,7 +121,10 @@ def parse_filing(raw_xml: bytes):
     for kind in ("nonDerivative", "derivative"):
         for row in root.findall(f"{kind}Table/{kind}Transaction"):
             values = tuple(field(row, path) for path in TRANSACTION_FIELDS)
-            footnote_ids = " ".join(dict.fromkeys(note.attrib["id"] for note in row.iter("footnoteId")))
+            references = [note.get("id", "").strip() for note in row.iter("footnoteId")]
+            if not all(references):
+                raise ValueError("Form 4 footnote reference has no id")
+            footnote_ids = " ".join(dict.fromkeys(references))
             transactions.append((kind, *values, footnote_ids))
     return filing, owners, transactions
 
