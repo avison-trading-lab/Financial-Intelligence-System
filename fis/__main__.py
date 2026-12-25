@@ -11,7 +11,7 @@ from .backtest import assess
 from .daily_index import download_indexes, export_index_audit
 from .dashboard import serve_dashboard
 from .edgar import edgar_fetch, edgar_resource
-from .form4 import ingest_form4
+from .form4 import backfill_details, ingest_form4
 from .history import import_quarter
 from .research import collection_contact, run_collection
 from .review import recent_transactions
@@ -26,6 +26,9 @@ def main() -> int:
     form4.add_argument("--db", type=Path, default=Path("data/fis.sqlite3"))
     form4.add_argument("--published-at", help="verified public availability in ISO 8601 with offset")
     form4.add_argument("--publication-evidence", help="reference for the public availability time")
+    backfill = commands.add_parser(
+        "backfill-form4", help="fill insider role, 10b5-1 and holdings columns from stored XML")
+    backfill.add_argument("--db", type=Path, default=Path("data/fis.sqlite3"))
     collector = commands.add_parser("collect-form4", help="fetch and import a small EDGAR batch")
     collector.add_argument("--db", type=Path, default=Path("data/fis.sqlite3"))
     collector.add_argument("--limit", type=int, choices=range(1, 11), default=3, metavar="1-10")
@@ -132,6 +135,18 @@ def main() -> int:
             if purchases_only else "No imported Form 4 transactions yet."
         )
         print("\n\n".join(summaries) if summaries else empty_message)
+        return 0
+
+    if args.command == "backfill-form4":
+        if not args.db.exists():
+            logging.error("No database at %s.", args.db)
+            return 1
+        try:
+            filings, changed = backfill_details(args.db)
+        except (OSError, ValueError, ET.ParseError, sqlite3.Error) as error:
+            logging.error("Form 4 backfill stopped: %s", error)
+            return 1
+        print(f"Read {filings:,} stored filings and updated {changed:,} rows.")
         return 0
 
     if args.command == "collect-form4":

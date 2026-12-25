@@ -5,9 +5,10 @@ import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Context, Decimal, InvalidOperation
+from decimal import Context
 from pathlib import Path
 
+from .amounts import number
 from .charts import purchase_charts
 from .edgar import OBSERVATIONS, collect_form4, edgar_fetch
 from .form4 import initialize_desk
@@ -54,16 +55,6 @@ class Filters:
             raise ValueError("Choose a valid ticker and review status.")
         if self.minimum_value and number(self.minimum_value) is None:
             raise ValueError("Enter a non-negative minimum value using digits and a decimal point.")
-
-
-def number(value):
-    """Parse an amount without accepting infinities or unbounded exponents."""
-    if not value or len(value) > 32 or not all(character in "0123456789." for character in value):
-        return None
-    try:
-        return Decimal(value)
-    except InvalidOperation:
-        return None
 
 
 def reported_value(shares, price):
@@ -183,7 +174,8 @@ def dashboard_data(database, filters, page_size, page):
             f"""SELECT f.accession, t.row_number, f.ticker, f.issuer_cik, f.issuer_name, f.form_type, t.transaction_date,
                        t.security_title, t.shares, t.price_per_share, t.footnote_ids, f.published_at,
                        o.first_seen_at, f.ingested_at, COALESCE(o.index_url, f.source_url) AS source_url,
-                       COALESCE(r.status, 'pending') AS review_status, {REPORTING_OWNERS} AS owners
+                       COALESCE(r.status, 'pending') AS review_status, {REPORTING_OWNERS} AS owners,
+                       f.aff_10b5_1, t.shares_owned_following, t.direct_or_indirect, t.nature_of_ownership
                 FROM transactions t JOIN filings f USING (accession)
                 LEFT JOIN edgar_observations o USING (accession)
                 LEFT JOIN purchase_reviews r USING (accession, row_number)
