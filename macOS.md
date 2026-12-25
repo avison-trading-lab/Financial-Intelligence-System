@@ -2,11 +2,11 @@
 
 Use the same branch on Windows and macOS. The Windows launcher (`Open FIS.cmd`) is the only part of the normal startup process that changes. On a Mac, start FIS from Terminal.
 
-These instructions have been checked against the code. A macOS test run is still pending.
+These instructions have been checked against the code. The full test suite passes on macOS with Python 3.12 (verified 25 December 2026).
 
 ## First setup
 
-You need Git, access to the private GitHub repository and Python 3.12 or newer. FIS uses the Python standard library. No additional Python packages are required.
+You need Git and Python 3.12 or newer. The GitHub repository is public, so cloning needs no sign-in. FIS uses the Python standard library. No additional Python packages are required.
 
 Open Terminal and check your versions.
 
