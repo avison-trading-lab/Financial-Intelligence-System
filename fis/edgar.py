@@ -17,8 +17,9 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from .form4 import filing_accession, ingest_form4, initialize_desk
 
 ORIGIN = "https://www.sec.gov"
+# 100 is the largest page the current-filings feed offers. Ten per poll missed most filings in busy periods.
 FEED_URLS = tuple(
-    f"{ORIGIN}/cgi-bin/browse-edgar?action=getcurrent&count=10&output=atom"
+    f"{ORIGIN}/cgi-bin/browse-edgar?action=getcurrent&count=100&output=atom"
     f"&owner=include&start=0&type={form}"
     for form in ("4", "4%2FA")
 )

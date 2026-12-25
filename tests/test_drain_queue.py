@@ -98,6 +98,9 @@ class QueueTests(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT status, error FROM collection_runs").fetchall(),
                              [("failed", "KeyboardInterrupt")])
 
+    def test_feeds_request_the_largest_page(self):
+        self.assertTrue(all("count=100&" in url for url in FEED_URLS))
+
     def test_cli_limit_must_be_a_positive_whole_number(self):
         self.assertEqual(positive_int("25"), 25)
         for bad in ("0", "-1"):
