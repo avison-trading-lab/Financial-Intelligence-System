@@ -12,9 +12,10 @@ from .daily_index import download_indexes, export_index_audit
 from .dashboard import serve_dashboard
 from .edgar import edgar_fetch, edgar_resource
 from .form4 import backfill_details, ingest_form4
-from .history import import_quarter
+from .history import add_quarter_details, import_quarter
 from .research import collection_contact, run_collection
 from .review import recent_transactions
+from .segments import format_split, load_segments, summarise_groups
 
 
 def main() -> int:
@@ -58,6 +59,8 @@ def main() -> int:
     timing.add_argument("--evidence", type=Path, help="publication evidence CSV keyed by accession")
     timing.add_argument("--index-proxy", action="store_true", help="use daily index modification dates for sensitivity testing")
     backtest.add_argument("--audit-only", action="store_true", help="show data coverage without event returns")
+    backtest.add_argument("--split", action="store_true",
+                          help="also summarise excess return by insider role and Rule 10b5-1 plan")
     args = parser.parse_args()
 
     if args.command == "index-quarter":
@@ -75,11 +78,15 @@ def main() -> int:
     if args.command == "import-quarter":
         try:
             result = import_quarter(args.db, args.archive)
+            added = add_quarter_details(args.db, args.archive) if result is None else None
         except (OSError, ValueError, BadZipFile, sqlite3.Error) as error:
             logging.error("SEC quarter import failed: %s", error)
             return 1
-        if result is None:
+        if result is None and added is None:
             print("Archive already imported.")
+        elif result is None:
+            print(f"Archive already imported. Added insider details: {added[0]:,} filings with a Rule 10b5-1 value, "
+                  f"{added[1]:,} reporting owners.")
         else:
             print(f"Imported {result[0]:,} original Form 4 filings and {result[1]:,} purchase rows into {args.db}.")
         return 0
@@ -97,6 +104,8 @@ def main() -> int:
     if args.command == "backtest-form4":
         if args.hold < 1:
             parser.error("--hold must be at least one session")
+        if args.split and args.audit_only:
+            parser.error("--split needs event returns, so it cannot be combined with --audit-only")
         try:
             trades, audit = assess(args.db, args.prices, args.benchmark.strip().upper(), args.hold,
                                    args.evidence, index_proxy=args.index_proxy)
@@ -121,6 +130,18 @@ def main() -> int:
             basis = f"index proxy {trade.index_modified_at}" if args.index_proxy else f"published {trade.published_at}"
             print(f"{trade.ticker} {trade.accession} | {basis} | {trade.entry} to {trade.exit} | "
                   f"stock {trade.stock_return:+.2%} | benchmark {trade.benchmark_return:+.2%} | excess {excess:+.2%}")
+        if args.split:
+            try:
+                segments = load_segments(args.db)
+            except sqlite3.Error as error:
+                logging.error("Could not read insider details: %s", error)
+                return 1
+            if not trades:
+                print("No eligible events to split.")
+            else:
+                print(f"\nSplit by insider role and Rule 10b5-1 plan, {args.hold}-session hold. Each ticker counts as one issuer. "
+                      "Small groups are noise.")
+                print(format_split(summarise_groups(trades, segments, lambda trade: trade.ticker, args.hold, 0)))
         return 0
 
     if args.command in {"recent-form4", "shortlist-form4"}:

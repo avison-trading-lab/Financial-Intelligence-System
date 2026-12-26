@@ -11,6 +11,7 @@ from statistics import mean, median
 
 from .backtest import adjusted_closes, evaluate_window, events
 from .prices import START, STOP, sample, universe
+from .segments import load_segments, summarise_groups
 from .study_report import report
 
 HOLDS = (5, 10, 20, 60, 90)
@@ -68,15 +69,20 @@ def summarise(hold, delay, trades, common, selected):
     )
 
 
+def paired_scenarios(candidates, prices, hold, delays):
+    """Trades per entry delay for one horizon, and the accessions that have every delayed price."""
+    scenarios = {}
+    for delay in delays:
+        trades, _ = evaluate_window(candidates, prices, "SPY", hold, index_proxy=True, delay=delay)
+        scenarios[delay] = {trade.accession: trade for trade in trades}
+    return scenarios, set.intersection(*(set(trades) for trades in scenarios.values()))
+
+
 def study(candidates, selected, prices, holds=HOLDS, delays=DELAYS):
     """For each horizon, require each included accession to have all delayed prices."""
     summaries, details = [], []
     for hold in holds:
-        scenarios = {}
-        for delay in delays:
-            trades, _ = evaluate_window(candidates, prices, "SPY", hold, index_proxy=True, delay=delay)
-            scenarios[delay] = {trade.accession: trade for trade in trades}
-        common = set.intersection(*(set(trades) for trades in scenarios.values()))
+        scenarios, common = paired_scenarios(candidates, prices, hold, delays)
         for delay, trades in scenarios.items():
             summaries.append(summarise(hold, delay, trades, common, selected))
             for key, trade in trades.items():
@@ -87,6 +93,17 @@ def study(candidates, selected, prices, holds=HOLDS, delays=DELAYS):
                     spy_return=trade.benchmark_return, excess=trade.stock_return - trade.benchmark_return,
                 ))
     return summaries, details
+
+
+def split_study(candidates, selected, prices, segments, holds=HOLDS, delays=DELAYS):
+    """Excess return by insider role and Rule 10b5-1 plan, on the same paired filings as the main study."""
+    rows = []
+    for hold in holds:
+        scenarios, common = paired_scenarios(candidates, prices, hold, delays)
+        for delay, trades in scenarios.items():
+            paired = [trades[key] for key in sorted(common)]
+            rows.extend(summarise_groups(paired, segments, lambda trade: selected[trade.accession][0], hold, delay))
+    return rows
 
 
 def write_rows(path, rows):
@@ -125,11 +142,16 @@ def main():
     summaries, details = study(candidates, selected, prices)
     if not details:
         parser.error("No eligible event windows.")
-    html = report(eligible, coverage, summaries, max(prices["SPY"]))
+    segments = load_segments(args.db)
+    splits = split_study(candidates, selected, prices, segments)
+    split_rows = [dict(asdict(row), readable=row.readable) for row in splits]
+    html = report(eligible, coverage, summaries, max(prices["SPY"]), splits, segments)
     args.output.mkdir(parents=True, exist_ok=False)
     write_rows(args.output / "summary.csv", [asdict(row) for row in summaries])
     write_rows(args.output / "windows.csv", details)
     write_rows(args.output / "coverage.csv", coverage)
+    if split_rows:
+        write_rows(args.output / "split.csv", split_rows)
     (args.output / "index.html").write_text(html, encoding="utf-8")
     print(f"SEC daily index proxy only | {len(eligible)} eligible filings | {len(selected)} sampled | "
           f"{len(candidates)} candidates | SPY through {max(prices['SPY'])}")
