@@ -45,7 +45,7 @@ class DashboardServer(ThreadingHTTPServer):
             raise ValueError("A dashboard collection is already in progress.")
         try:
             fetch = self.fetch_factory(collection_contact(self.database))
-            threading.Thread(target=self.collect, args=(limit, fetch), daemon=False).start()
+            threading.Thread(target=self.collect, args=(limit, fetch), daemon=False).start()  # limit None = whole queue
         except Exception:
             self.collecting.release()
             raise
@@ -62,14 +62,14 @@ class DashboardServer(ThreadingHTTPServer):
                 if minutes and monotonic() >= next_run:
                     next_run = monotonic() + minutes * 60
                     if not self.collecting.locked() and collection_contact(self.database):
-                        self.start_collection(3)
+                        self.start_collection(None)
             except (OSError, ValueError, sqlite3.Error):
                 logging.exception("Could not start scheduled EDGAR collection")
             self.stopping.wait(10)
 
     def collect(self, limit, fetch):
         try:
-            run_collection(self.database, limit, fetch)
+            run_collection(self.database, limit, fetch, self.stopping.is_set)
         except Exception:
             logging.exception("EDGAR collection failed")
         finally:
@@ -177,9 +177,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 save_contact(self.server.database, form.get("email", "").strip())
                 message = "contact"
             elif route.path == "/collect":
-                limit = int(form.get("limit", "0"))
-                if not 1 <= limit <= 10:
-                    raise ValueError("Choose a batch size from 1 to 10.")
+                choice = form.get("limit", "")
+                limit = None if choice == "all" else int(choice or "0")
+                if limit is not None and not 1 <= limit <= 10:
+                    raise ValueError("Choose all queued filings or a batch size from 1 to 10.")
                 self.server.start_collection(limit)
                 message = "starting"
             elif route.path == "/schedule":
