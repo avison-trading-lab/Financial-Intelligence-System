@@ -111,6 +111,30 @@ The first command uses the configured SEC contact and downloads one daily master
 
 The optional `--index-proxy` run assumes a filing could be used by the end of the daily index's Last-Modified date in UTC. Entry is the first benchmark close strictly after that date. For example, the July 1, 2026 master index was last modified on July 2 UTC. Later revisions can move this date forward. A modification header cannot prove when an investor could retrieve the filing or whether the quarterly extract reflects the original content. Unmatched filings are skipped. This mode cannot be combined with `--evidence` and never populates `published_at`. The default backtest continues to require documented publication.
 
+## Split results by insider role and Rule 10b5-1 plan
+
+The quarterly archive importer also stores each filing's reporting owners (relationship and title) and, when the archive has it, the Rule 10b5-1 checkbox. Both are kept exactly as the SEC wrote them and read when a split is run. An archive without a `REPORTINGOWNER.tsv` or an `AFF10B5ONE` column still imports and its filings fall in the unknown groups.
+
+If you imported a quarter before this feature existed, load the extra columns from the same ZIP once. This changes none of the existing rows and does nothing if they are already loaded.
+
+```powershell
+python -m fis import-quarter data/2026q3_form345.zip
+```
+
+Each filing goes in exactly one role group so that no filing is counted twice: **CEO or CFO**, **Other officer**, **Director**, **10% owner** or **Other or unknown**. A filing with several reporting owners takes the highest group among them, in that order. CEO and CFO are recognised from the officer title (Chief Executive or Financial Officer, Principal Executive or Financial Officer, CEO, CFO). A bare President or COO counts as another officer. The plan groups are **10b5-1 plan**, **No plan** and **Not reported**. Filings made before the SEC form carried the checkbox are not reported, which is not the same as no.
+
+```powershell
+python -m fis backtest-form4 --db data/history.sqlite3 --prices data/q3-closes.csv --index-proxy --hold 20 --split
+```
+
+`--split` adds a table of issuer-weighted excess return, its standard error across issuers, the median and the share of filings that beat the benchmark for each group. The timing study (`python -m fis.study`) adds a section to its HTML report and a `split.csv` with every group, role-and-plan combination, horizon and entry delay, on the same paired filings as the main study.
+
+How to read it:
+
+- Several filings from one issuer are not independent, so the standard error treats each issuer as one observation. Groups with fewer than 10 issuers are marked as too few to read.
+- Every table, group and horizon is a separate comparison. With this many, some differences will look meaningful by chance. A pattern from one quarter and a sample of about 120 issuers is a question for more data, not a finding.
+- The split inherits every limitation of the study it splits, including the daily-index timing proxy, the survivorship bias of today's ticker list, and no costs.
+
 ## Run a point-in-time backtest
 
 ```powershell

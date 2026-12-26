@@ -82,7 +82,7 @@ class StudyTests(unittest.TestCase):
             with closing(sqlite3.connect(db)) as conn, conn:
                 conn.executescript(SCHEMA)
                 for key, cik in [("ok", "0001"), ("other", "2"), ("mixed", "1")]:
-                    conn.execute("INSERT INTO historical_filings VALUES (?, 'test', '2026-08-01', ?, 'Example', 'X')",
+                    conn.execute("INSERT INTO historical_filings (accession, archive, filing_date, issuer_cik, issuer_name, ticker) VALUES (?, 'test', '2026-08-01', ?, 'Example', 'X')",
                                  (key, cik))
                     conn.execute("INSERT INTO historical_purchases VALUES (?, 'a', '2026-07-30', 'Common Stock', 1, 1)",
                                  (key,))

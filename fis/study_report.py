@@ -1,7 +1,10 @@
 """Standalone HTML companion to the study CSVs."""
 
 from collections import Counter
+from html import escape
 from math import ceil
+
+from .segments import MIN_ISSUERS, PLANS, ROLES, ordered
 
 
 def points(value):
@@ -31,7 +34,48 @@ def comparison(rows):
     return "".join(cells), limit
 
 
-def report(eligible, coverage, summaries, last):
+SPLIT_HOLDS = (5, 20, 60)
+
+
+def split_section(splits, segments, coverage):
+    """Tables of issuer-weighted excess return by insider role and by Rule 10b5-1 plan, first-close entry."""
+    if not splits:
+        return ""
+    accessions = [row["accession"] for row in coverage if row["status"] == "candidate"]
+    roles = Counter(segments[key].role if key in segments else ROLES[-1] for key in accessions)
+    plans = Counter(segments[key].plan if key in segments else PLANS[-1] for key in accessions)
+    mix = lambda counter, names: ", ".join(f"{escape(name)} {counter[name]}" for name in names)
+    tables = []
+    for dimension in ("Insider role", "Rule 10b5-1 plan"):
+        header = "".join(f"<th>{hold} sessions</th>" for hold in SPLIT_HOLDS)
+        body = []
+        for group in ordered(splits, dimension):
+            cells = []
+            for hold in SPLIT_HOLDS:
+                row = next((r for r in splits if r.dimension == dimension and r.group == group
+                            and r.hold == hold and r.delay == 0), None)
+                if row is None or row.issuer_mean_excess is None:
+                    cells.append("<td>—</td>")
+                    continue
+                error = f" ± {row.issuer_se * 100:.2f}" if row.issuer_se is not None else ""
+                mark = "" if row.readable else " †"
+                cells.append(f'<td class="{"" if row.readable else "thin"}"><b>{points(row.issuer_mean_excess)}</b>{error}'
+                             f"<small>{row.filings} filings · {row.issuers} issuers{mark}</small></td>")
+            body.append(f"<tr><th>{escape(group)}</th>{''.join(cells)}</tr>")
+        tables.append(f"<h3>{dimension}</h3><section><table class=\"split\"><thead><tr><th>Group</th>{header}</tr></thead>"
+                      f"<tbody>{''.join(body)}</tbody></table></section>")
+    return f"""<h2>Split by insider role and Rule 10b5-1 plan</h2>
+<p>Average excess return versus SPY in percentage points, with one standard error across issuers, entering at the first
+close after the daily index date. The filings are the same ones as above and every filing sits in one group per table.
+A filing with several reporting owners takes the highest role among them.</p>
+{''.join(tables)}
+<small>† Fewer than {MIN_ISSUERS} issuers, too few to read. The filing mix is: {mix(roles, ROLES)}. Rule 10b5-1: {mix(plans, PLANS)}.
+Each table and horizon is a separate comparison, so some differences will look meaningful by chance. Treat any pattern as a
+question for another quarter, not a finding. The full set, including the role and plan combinations and the other entry delays,
+is in the split CSV.</small>"""
+
+
+def report(eligible, coverage, summaries, last, splits=None, segments=None):
     chart, limit = comparison(summaries)
     counts = Counter(row["status"] for row in coverage)
     issuers = len({row["issuer_cik"] for row in coverage})
@@ -63,6 +107,7 @@ table{{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right}}
 td,th{{padding:9px;border-bottom:1px solid #27323c}}th:first-child{{text-align:left}}
 thead th{{color:#abbcc9;font-weight:normal;background:#19242e}}tbody tr:hover{{background:#1a2630}}
 .chart td:nth-child(n+3){{width:21%;text-align:center}}.chart th:nth-child(n+3){{text-align:center}}
+.split td{{text-align:center}}.split .thin{{opacity:.55}}h3{{font-size:16px;margin:20px 0 6px}}
 svg{{display:block;width:100%;min-width:92px;max-height:16px}}.chart b{{color:#fff;font-size:16px}}
 small{{display:block;color:#a0b3c1;margin-top:8px}}nav{{margin-top:24px}}li{{margin:7px 0}}
 @media print{{body{{print-color-adjust:exact}}main{{padding:0}}table{{font-size:11px}}td,th{{padding:5px}}}}
@@ -90,6 +135,7 @@ Median is the median excess return. Beat SPY counts strictly positive excess ret
 <th>Wins / entry</th><th>Excess pp / entry</th></tr></thead><tbody>{checks}</tbody></table></section>
 <small>First eligible close only. Each issuer and entry date counts once in the entry columns.
 This removes duplicate trades caused by multiple filings on the same signal date.</small>
+{split_section(splits, segments or {}, coverage)}
 <h2>Coverage and limitations</h2><ul>
 <li>The screen found {len(eligible):,} filings across {len({v[0] for v in eligible.values()}):,} issuers.
 A fixed sample of {issuers} issuers supplied {len(coverage)} filings. Of these, {counts['security review']} require security review,
@@ -104,4 +150,4 @@ The comparison excludes costs and portfolio constraints and cannot establish pre
 <a href="https://www.sec.gov/files/company_tickers_exchange.json">SEC directory</a> and
 Yahoo Finance adjusted closes. Historical prices can be revised.</li></ul>
 <nav><a href="summary.csv">Summary CSV</a><a href="windows.csv">Event windows CSV</a>
-<a href="coverage.csv">Coverage CSV</a></nav></main></body></html>"""
+<a href="coverage.csv">Coverage CSV</a>{'<a href="split.csv">Split CSV</a>' if splits else ''}</nav></main></body></html>"""
